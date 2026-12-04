@@ -6,48 +6,45 @@
 <title>Homework Simulator</title>
 <style>
   * { box-sizing: border-box; }
-  body {
-    font-family: Georgia, "Times New Roman", serif;
-    background: #f4efe6; color: #2b2b2b; margin: 0; padding: 20px; min-height: 100vh;
-  }
-  .wrap { max-width: 680px; margin: 0 auto; }
+  body { font-family: Georgia, "Times New Roman", serif; background: #f4efe6; color: #2b2b2b; margin: 0; padding: 20px; min-height: 100vh; }
+  .wrap { max-width: 700px; margin: 0 auto; }
   h1 { text-align: center; margin: 0.2em 0; font-size: 1.8em; }
   .subtitle { text-align: center; color: #777; margin-top: 0; font-style: italic; }
-  .panel {
-    background: #fff; border: 2px solid #2b2b2b; border-radius: 6px;
-    padding: 20px; margin-top: 16px; box-shadow: 4px 4px 0 #2b2b2b;
-  }
+  .panel { background: #fff; border: 2px solid #2b2b2b; border-radius: 6px; padding: 20px; margin-top: 16px; box-shadow: 4px 4px 0 #2b2b2b; }
   .center { text-align: center; }
   .small { font-size: 0.85em; color: #666; }
+  .streak { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .flame { font-size: 2.4em; line-height: 1; }
+  .streak .num { font-size: 2em; font-weight: bold; color: #e0601a; }
+  .week { display: flex; gap: 6px; margin-left: auto; }
+  .dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #bbb; display: flex; align-items: center; justify-content: center; font-size: 0.75em; color: #999; }
+  .dot.on { background: #e0601a; border-color: #a94a10; color: #fff; }
+  .dot.today { outline: 2px dashed #2b2b2b; outline-offset: 2px; }
   .topic-box { display: block; padding: 6px 0; }
   .stats { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-family: monospace; }
   .stats b { color: #7a2e0e; }
   .bar { height: 12px; background: #e6dfd2; border-radius: 6px; overflow: hidden; margin-top: 10px; }
   .bar > div { height: 100%; background: #3c8d5a; transition: width 0.3s; }
+  .tag { font-weight: bold; color: #7a2e0e; text-transform: uppercase; font-size: 0.8em; letter-spacing: 1px; margin-top: 12px; }
+  .badge { font-size: 0.85em; color: #555; font-style: italic; }
   .timer { font-family: monospace; font-size: 1.6em; text-align: center; margin: 8px 0; }
   .timer.low { color: #c0392b; }
-  .topic { font-weight: bold; color: #7a2e0e; text-transform: uppercase; font-size: 0.85em; letter-spacing: 1px; }
   .prompt { font-size: 1.1em; line-height: 1.5; margin: 12px 0; white-space: pre-wrap; }
-  .choices { display: grid; gap: 8px; }
-  button {
-    font-family: inherit; font-size: 1em; padding: 10px 14px;
-    border: 2px solid #2b2b2b; background: #fff; border-radius: 4px;
-    cursor: pointer; text-align: left;
-  }
+  #answerArea { display: grid; gap: 8px; }
+  button { font-family: inherit; font-size: 1em; padding: 10px 14px; border: 2px solid #2b2b2b; background: #fff; border-radius: 4px; cursor: pointer; text-align: left; }
   button:hover:not(:disabled) { background: #fbe9c6; }
   button:disabled { cursor: default; opacity: 0.85; }
   button.correct { background: #bfe8cb; border-color: #2d6a43; }
   button.wrong { background: #f5c6c0; border-color: #a33; }
   .primary { background: #2b2b2b; color: #fff; text-align: center; font-weight: bold; }
   .primary:hover:not(:disabled) { background: #444; }
-  textarea {
-    font-family: inherit; font-size: 1em; padding: 8px; width: 100%;
-    border: 2px solid #2b2b2b; border-radius: 4px; resize: vertical;
-  }
+  textarea { font-family: inherit; font-size: 1em; padding: 8px; width: 100%; border: 2px solid #2b2b2b; border-radius: 4px; resize: vertical; }
+  textarea.code { font-family: monospace; font-size: 0.8em; height: 80px; margin-top: 6px; }
   .partlabel { font-weight: bold; margin-top: 4px; }
-  .feedback { margin-top: 12px; min-height: 1.5em; }
-  .feedback div { margin: 5px 0; }
+  #feedback { margin-top: 12px; min-height: 1.5em; }
+  #feedback div { margin: 5px 0; }
   .grade { font-size: 3em; font-weight: bold; color: #7a2e0e; margin: 8px 0; }
+  details summary { cursor: pointer; font-weight: bold; }
   code { background: #eee; padding: 1px 4px; }
 </style>
 </head>
@@ -58,37 +55,53 @@
 
   <div id="loadPanel" class="panel center" style="display:none">
     <p id="loadMsg"></p>
-    <input type="file" id="fileIn" multiple accept=".json" onchange="loadFiles(this.files)">
+    <input type="file" multiple accept=".json" onchange="loadFiles(this.files)">
   </div>
 
   <div id="start" class="panel" style="display:none">
+    <div class="streak">
+      <div class="flame">🔥</div>
+      <div><div class="num" id="streakNum">0</div><div class="small">day streak</div></div>
+      <div><div><b id="xp">0</b> XP</div><div class="small" id="streakMsg"></div></div>
+      <div class="week" id="week"></div>
+    </div>
+
     <h3>Choose your subjects</h3>
     <div id="topicBoxes"></div>
     <p>Questions per set:
-      <select id="count">
-        <option value="8">8</option>
-        <option value="10" selected>10</option>
-        <option value="15">15</option>
-      </select>
+      <select id="count"><option>8</option><option selected>10</option><option>15</option><option>20</option></select>
     </p>
     <div class="center"><button class="primary" onclick="startGame()">Start Homework</button></div>
+
+    <details style="margin-top:16px">
+      <summary>💾 Save / load progress code</summary>
+      <p class="small">Progress saves automatically in this browser. Generate a code to move progress to another device, or to restore it after clearing browser data.</p>
+      <button onclick="document.getElementById('codeOut').value=encodeSave()">Generate save code</button>
+      <textarea id="codeOut" class="code" readonly></textarea>
+      <p class="small">Paste a code below to restore it. This replaces current progress.</p>
+      <textarea id="codeIn" class="code"></textarea>
+      <button onclick="importCode()">Load code</button>
+      <button onclick="resetAll()" style="margin-left:8px">Reset progress</button>
+    </details>
   </div>
 
   <div id="game" class="panel" style="display:none">
     <div class="stats">
       <span>Q <b id="qnum">1</b>/<span id="qtotal">0</span></span>
-      <span>Score <b id="score">0</b></span>
-      <span>Streak <b id="streak">0</b> 🔥</span>
+      <span>Set XP <b id="score">0</b></span>
+      <span>Combo <b id="combo">0</b></span>
     </div>
     <div class="bar"><div id="progress" style="width:0%"></div></div>
-    <div class="topic" id="topic" style="margin-top:12px"></div>
+    <div class="tag" id="tag"></div>
+    <div class="badge" id="badge"></div>
     <div class="timer" id="timer"></div>
     <div class="prompt" id="prompt"></div>
-    <div id="answerArea" class="choices"></div>
-    <div id="feedback" class="feedback"></div>
+    <div id="answerArea"></div>
+    <div id="feedback"></div>
     <div style="margin-top:12px; text-align:right">
       <button class="primary" id="nextBtn" style="display:none; width:auto; padding:8px 20px" onclick="nextQuestion()">Next →</button>
     </div>
+    <div class="center" style="margin-top:12px"><button onclick="quitGame()">Quit set</button></div>
   </div>
 
   <div id="end" class="panel center" style="display:none">
@@ -96,33 +109,75 @@
     <div class="grade" id="grade"></div>
     <p id="summary"></p>
     <p id="endMsg"></p>
-    <button class="primary" onclick="showStart()">Do Another Set</button>
+    <button class="primary" onclick="showStart()">Back to homework</button>
   </div>
 </div>
 
 <script>
-const FILES = [
-  "eng_lit_gcse.json", "cs_ocr_gcse.json", "python.json",
-  "eng_lang_gcse.json", "maths_gcse.json", "as_maths.json"
-];
+const FILES = ["eng_lit_gcse.json", "cs_ocr_gcse.json", "python.json",
+               "eng_lang_gcse.json", "maths_gcse.json", "as_maths.json"];
+const KEY = "homeworkSim.v2";
+const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const blank = () => ({ q: {}, streak: 0, last: null, xp: 0, days: {} });
 
-let BANK = {};                 // topic id -> { id, name, questions }
-let session = [], idx = 0, score = 0, streak = 0, credits = [];
+let S = blank();        // saved progress
+let BANK = {};          // topic id -> topic object
+let session = [], idx = 0, combo = 0, score = 0, credits = [];
+let cur = null, locked = false, curCorrect = -1;
 let timeMax = 0, timeLeft = 0, tickStart = 0, timerId = null;
-let locked = false, curCorrect = -1;
 
 const $ = id => document.getElementById(id);
 const PANELS = ["loadPanel", "start", "game", "end"];
 function show(id) { PANELS.forEach(p => $(p).style.display = p === id ? "block" : "none"); }
 function shuffle(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(p => p[1]); }
 
-// ---------- Loading ----------
-function addTopic(d) {
-  if (!d || !d.id || !Array.isArray(d.questions)) throw new Error("Bad question file");
-  BANK[d.id] = d;
+// ---------- Dates ----------
+const pad = n => String(n).padStart(2, "0");
+function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function today() { return ymd(new Date()); }
+function addDays(s, n) { const [y, m, d] = s.split("-").map(Number); return ymd(new Date(y, m - 1, d + n)); }
+function dayOfWeek(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
+
+// ---------- Storage (browser cache) ----------
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(blank(), JSON.parse(r)); } catch (e) {} }
+
+// ---------- Hashed save codes (portable, checksummed) ----------
+function hash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+function encodeSave() {
+  const json = JSON.stringify(S);
+  return "HS1." + hash(json) + "." + btoa(unescape(encodeURIComponent(json)));
+}
+function decodeSave(code) {
+  const p = code.trim().split(".");
+  if (p.length !== 3 || p[0] !== "HS1") throw new Error("format");
+  const json = decodeURIComponent(escape(atob(p[2])));
+  if (hash(json) !== p[1]) throw new Error("checksum");
+  return Object.assign(blank(), JSON.parse(json));
+}
+function importCode() {
+  try {
+    S = decodeSave($("codeIn").value);
+    save(); alert("Progress restored."); showStart();
+  } catch (e) { alert("That code is invalid or has been changed."); }
+}
+function resetAll() {
+  if (!confirm("Wipe all progress in this browser?")) return;
+  S = blank(); save(); showStart();
 }
 
+// ---------- Loading questions ----------
+function addTopic(d) {
+  if (!d || !d.id || !Array.isArray(d.questions)) throw new Error("bad file");
+  d.questions.forEach((q, i) => { q.uid = d.id + ":" + i; q.topic = d.id; });
+  BANK[d.id] = d;
+}
 async function init() {
+  load();
   try {
     for (const f of FILES) {
       const r = await fetch("questions/" + f);
@@ -133,155 +188,205 @@ async function init() {
   } catch (e) {
     BANK = {};
     show("loadPanel");
-    $("loadMsg").innerHTML = "Couldn't auto-load the <code>questions/</code> folder (browsers block this when a page is opened straight from disk). " +
-      "Either select all six JSON files below, or run <code>python3 -m http.server</code> in the homework folder and open http://localhost:8000.";
+    $("loadMsg").innerHTML = "Couldn't auto-load the <code>questions/</code> folder (browsers block this for pages opened straight from disk). " +
+      "Select all six JSON files below, or run <code>python3 -m http.server</code> in the homework folder and open http://localhost:8000";
   }
 }
-
 async function loadFiles(files) {
   try {
     for (const f of files) addTopic(JSON.parse(await f.text()));
-    if (!Object.keys(BANK).length) throw new Error("none");
+    if (!Object.keys(BANK).length) throw new Error();
     showStart();
-  } catch (e) {
-    $("loadMsg").textContent = "Those files didn't load. Make sure they are valid question JSON.";
+  } catch (e) { $("loadMsg").textContent = "Those files didn't load. Check they are valid question JSON."; }
+}
+
+// ---------- Spaced repetition ----------
+// Correct: review interval doubles (2, 4, 8... up to 60 days).
+// Wrong: comes back tomorrow (interval 1) and is flagged as a mistake until you get it right.
+function record(uid, ok) {
+  const t = today();
+  const st = S.q[uid] || { ivl: 0, wrong: 0, seen: 0, due: t, ok: true };
+  st.seen++;
+  if (ok) st.ivl = st.ivl ? Math.min(st.ivl * 2, 60) : 2;
+  else { st.ivl = 1; st.wrong++; }
+  st.ok = ok;
+  st.due = addDays(t, st.ivl);
+  S.q[uid] = st;
+  touchStreak();
+  save();
+}
+
+function countsFor(id) {
+  const t = today(), c = { mistakes: 0, reviews: 0, fresh: 0 };
+  BANK[id].questions.forEach(q => {
+    const st = S.q[q.uid];
+    if (!st) c.fresh++;
+    else if (st.due <= t) { if (st.ok === false) c.mistakes++; else c.reviews++; }
+  });
+  return c;
+}
+
+// Priority: mistakes due -> reviews due -> new questions (easy first) -> anything else.
+function buildSession(topics, n) {
+  const t = today();
+  const mistakes = [], reviews = [], fresh = [], later = [];
+  topics.forEach(id => BANK[id].questions.forEach(q => {
+    const st = S.q[q.uid];
+    if (!st) fresh.push(q);
+    else if (st.due <= t) (st.ok === false ? mistakes : reviews).push(q);
+    else later.push(q);
+  }));
+  fresh.sort((a, b) => a.d - b.d || Math.random() - 0.5);
+  return [...shuffle(mistakes), ...shuffle(reviews), ...fresh, ...shuffle(later)].slice(0, n);
+}
+
+// ---------- Streaks ----------
+function touchStreak() {
+  const t = today();
+  if (S.last === t) return;
+  S.streak = S.last === addDays(t, -1) ? S.streak + 1 : 1;
+  S.last = t;
+  S.days[t] = 1;
+}
+function streakUI() {
+  const t = today();
+  const live = (S.last === t || S.last === addDays(t, -1)) ? S.streak : 0;
+  $("streakNum").textContent = live;
+  $("streakMsg").textContent = S.last === t ? "Streak safe for today ✓" : "Answer one question today to keep your streak!";
+  $("xp").textContent = S.xp;
+  const row = $("week"); row.innerHTML = "";
+  for (let i = 6; i >= 0; i--) {
+    const d = addDays(t, -i), dot = document.createElement("div");
+    dot.className = "dot" + (S.days[d] ? " on" : "") + (i === 0 ? " today" : "");
+    dot.textContent = DAYS[dayOfWeek(d)];
+    row.appendChild(dot);
   }
 }
 
+// ---------- Start screen ----------
 function showStart() {
-  const box = $("topicBoxes");
-  box.innerHTML = "";
-  for (const id in BANK) {
-    const d = BANK[id];
+  streakUI();
+  const box = $("topicBoxes"); box.innerHTML = "";
+  Object.keys(BANK).forEach(id => {
+    const c = countsFor(id);
     const lab = document.createElement("label");
     lab.className = "topic-box";
-    const cb = document.createElement("input");
-    cb.type = "checkbox"; cb.value = id; cb.checked = true;
-    lab.appendChild(cb);
-    lab.appendChild(document.createTextNode(" " + d.name + " "));
-    const s = document.createElement("span");
-    s.className = "small"; s.textContent = "(" + d.questions.length + " questions)";
-    lab.appendChild(s);
+    lab.innerHTML = '<input type="checkbox" value="' + id + '" checked> ' + BANK[id].name +
+      ' <span class="small">🔁 ' + c.mistakes + ' due · ' + c.reviews + ' review · ✨ ' + c.fresh + ' new</span>';
     box.appendChild(lab);
-  }
+  });
   show("start");
 }
 
-// ---------- Game setup ----------
-function timeFor(i, q) {
-  // Starts at 20s and decays toward a 2s floor. PEE gets a longer minimum because writing takes time.
-  const base = Math.max(2, Math.round(20 * Math.pow(0.7, i)));
-  return q.type === "pee" ? Math.max(30, base * 4) : base;
-}
+// ---------- Game flow ----------
+function timeFor(i) { return Math.max(2, Math.round(20 * Math.pow(0.7, i))); }
 
 function startGame() {
-  const chosen = [...document.querySelectorAll("#topicBoxes input:checked")].map(c => c.value);
-  const pool = [];
-  chosen.forEach(t => BANK[t].questions.forEach(q => pool.push({ ...q, topic: BANK[t].name })));
-  if (!pool.length) { alert("Pick at least one subject."); return; }
-  const n = Math.min(+$("count").value, pool.length);
-  session = shuffle(pool).slice(0, n);
-  idx = 0; score = 0; streak = 0; credits = [];
+  const topics = [...document.querySelectorAll("#topicBoxes input:checked")].map(c => c.value);
+  if (!topics.length) { alert("Pick at least one subject."); return; }
+  session = buildSession(topics, +$("count").value);
+  if (!session.length) { alert("No questions available."); return; }
+  idx = 0; combo = 0; score = 0; credits = [];
   show("game");
   showQuestion();
 }
 
+function quitGame() {
+  if (confirm("Quit this set? Answers so far are saved.")) { stopTimer(); showStart(); }
+}
+
 function showQuestion() {
-  const q = session[idx];
+  cur = session[idx];
   locked = false;
-  timeMax = timeFor(idx, q);
-  timeLeft = timeMax;
+  const isPee = cur.type === "pee";
+  const st = S.q[cur.uid];
 
   $("qnum").textContent = idx + 1;
   $("qtotal").textContent = session.length;
-  $("topic").textContent = q.topic + (q.type === "pee" ? " · PEE paragraph" : "");
-  $("prompt").textContent = q.prompt;
+  $("tag").textContent = BANK[cur.topic].name + (isPee ? " · PEE (no time limit)" : "");
+  $("badge").textContent = st && st.ok === false ? "🔁 Mistake from before: review it" : st ? "↻ Review" : "✨ New";
+  $("prompt").textContent = cur.q;
   $("progress").style.width = (idx / session.length * 100) + "%";
   $("score").textContent = score;
-  $("streak").textContent = streak;
+  $("combo").textContent = combo;
   $("feedback").innerHTML = "";
   $("nextBtn").style.display = "none";
 
-  const area = $("answerArea");
-  area.innerHTML = "";
-  if (q.type === "pee") renderPee(q, area); else renderMcq(q, area);
-  startTimer();
+  const area = $("answerArea"); area.innerHTML = "";
+  if (isPee) {
+    stopTimer();
+    $("timer").textContent = "∞";
+    $("timer").classList.remove("low");
+    renderPee(area);
+  } else {
+    timeMax = timeFor(idx);
+    timeLeft = timeMax;
+    renderMcq(area);
+    startTimer();
+  }
 }
 
-// ---------- Timer ----------
+// ---------- Timer (MCQ only) ----------
 function startTimer() {
   stopTimer();
   tickStart = Date.now();
-  paintTimer();
+  paint();
   timerId = setInterval(() => {
     timeLeft = timeMax - (Date.now() - tickStart) / 1000;
     if (timeLeft <= 0) {
-      timeLeft = 0;
-      paintTimer();
-      stopTimer();
-      onTimeUp();
-    } else {
-      paintTimer();
-    }
+      timeLeft = 0; paint(); stopTimer();
+      if (!locked) answerMcq(-1);
+    } else paint();
   }, 100);
 }
 function stopTimer() { clearInterval(timerId); timerId = null; }
-function paintTimer() {
+function paint() {
   const t = $("timer");
   t.textContent = Math.ceil(timeLeft) + "s";
   t.classList.toggle("low", timeLeft <= 3);
 }
-function onTimeUp() {
-  if (locked) return;
-  if (session[idx].type === "pee") finishPee(true);
-  else answerMcq(-1);
-}
 
 // ---------- Rendering ----------
 function setFeedback(lines) {
-  const f = $("feedback");
-  f.innerHTML = "";
-  lines.forEach(t => {
-    const d = document.createElement("div");
-    d.textContent = t;
-    f.appendChild(d);
-  });
+  const f = $("feedback"); f.innerHTML = "";
+  lines.forEach(t => { const d = document.createElement("div"); d.textContent = t; f.appendChild(d); });
 }
 
-function renderMcq(q, area) {
-  const order = shuffle(q.choices.map((_, i) => i));
-  curCorrect = order.indexOf(q.answer);
+function renderMcq(area) {
+  const order = shuffle(cur.c.map((_, i) => i));
+  curCorrect = order.indexOf(cur.a);
   order.forEach((orig, pos) => {
     const b = document.createElement("button");
-    b.textContent = q.choices[orig];
+    b.textContent = cur.c[orig];
     b.onclick = () => answerMcq(pos);
     area.appendChild(b);
   });
 }
 
-function renderPee(q, area) {
-  const parts = [["point", "Point"], ["evidence", "Evidence"], ["explain", "Explain"]];
-  const hints = {
-    point: "State your answer clearly in one sentence.",
-    evidence: "Refer to a specific detail, quote or example.",
-    explain: "Say how or why the evidence supports your point."
-  };
-  parts.forEach(([key, label]) => {
+function renderPee(area) {
+  [["point", "Point", "State your answer in a clear sentence."],
+   ["evidence", "Evidence", "Quote or give a specific example."],
+   ["explain", "Explain", "Show how or why the evidence supports your point."]]
+  .forEach(([k, label, hint]) => {
     const l = document.createElement("label");
-    l.className = "partlabel";
-    l.textContent = label + ":";
+    l.className = "partlabel"; l.textContent = label;
     const ta = document.createElement("textarea");
-    ta.id = "pee_" + key;
-    ta.rows = 3;
-    ta.placeholder = hints[key];
-    area.appendChild(l);
-    area.appendChild(ta);
+    ta.id = "pee_" + k; ta.rows = 3; ta.placeholder = hint;
+    area.appendChild(l); area.appendChild(ta);
   });
   const b = document.createElement("button");
-  b.className = "primary";
-  b.textContent = "Submit PEE →";
-  b.onclick = () => finishPee(false);
+  b.className = "primary"; b.id = "peeBtn";
+  b.textContent = "Submit PEE (auto-marked) →";
+  b.onclick = finishPee;
   area.appendChild(b);
+}
+
+function finishRound() {
+  $("score").textContent = score;
+  $("combo").textContent = combo;
+  const nb = $("nextBtn");
+  nb.textContent = idx + 1 < session.length ? "Next →" : "See results";
+  nb.style.display = "inline-block";
 }
 
 // ---------- Answering ----------
@@ -289,70 +394,58 @@ function answerMcq(pos) {
   if (locked) return;
   locked = true;
   stopTimer();
-  const q = session[idx];
   const btns = document.querySelectorAll("#answerArea button");
   btns.forEach(b => b.disabled = true);
   btns[curCorrect].classList.add("correct");
-  if (pos >= 0 && pos !== curCorrect) btns[pos].classList.add("wrong");
+  const ok = pos === curCorrect;
+  if (pos >= 0 && !ok) btns[pos].classList.add("wrong");
 
-  if (pos === curCorrect) {
-    const mult = 1 + 0.1 * Math.min(streak, 5);
-    const pts = Math.round((q.difficulty * 10 + Math.max(0, timeLeft) * 2) * mult);
-    score += pts;
-    streak++;
-    credits.push(1);
-    setFeedback(["✅ Correct! +" + pts + " points", q.explain]);
+  if (ok) {
+    const pts = Math.round((cur.d * 10 + Math.max(0, timeLeft) * 2) * (1 + 0.1 * Math.min(combo, 5)));
+    score += pts; S.xp += pts; combo++;
+    setFeedback(["✅ Correct! +" + pts + " XP", cur.e]);
   } else {
-    streak = 0;
-    credits.push(0);
-    setFeedback([pos < 0 ? "⏰ Time's up!" : "❌ Not quite.", q.explain]);
+    combo = 0;
+    setFeedback([pos < 0 ? "⏰ Time's up!" : "❌ Not quite.", cur.e]);
   }
+  credits.push(ok ? 1 : 0);
+  record(cur.uid, ok);
   finishRound();
 }
 
-function finishPee(timedOut) {
+// Auto-marking: 1 mark for 8+ words, 2 marks for a rubric keyword. 3 per part, 9 total.
+function finishPee() {
   if (locked) return;
   locked = true;
-  stopTimer();
-  const q = session[idx];
-  const keys = ["point", "evidence", "explain"];
-  const labels = { point: "Point", evidence: "Evidence", explain: "Explain" };
+  $("peeBtn").disabled = true;
+  const names = { point: "Point", evidence: "Evidence", explain: "Explain" };
   let total = 0;
   const lines = [];
 
-  keys.forEach(k => {
+  ["point", "evidence", "explain"].forEach(k => {
     const ta = $("pee_" + k);
     ta.disabled = true;
-    const text = ta.value.trim();
+    const text = ta.value.trim().toLowerCase();
     const words = text ? text.split(/\s+/).length : 0;
-    const hit = (q.rubric[k] || []).some(w => text.toLowerCase().includes(w.toLowerCase()));
+    const hit = (cur.rubric[k] || []).some(w => text.includes(w.toLowerCase()));
     const s = (words >= 8 ? 1 : 0) + (hit ? 2 : 0);
     total += s;
     const notes = [];
-    if (words < 8) notes.push("needs more detail");
-    if (!hit) notes.push("missing a key idea");
-    lines.push(labels[k] + ": " + s + "/3" + (notes.length ? " (" + notes.join(", ") + ")" : ""));
+    if (words < 8) notes.push("develop it further");
+    if (!hit) notes.push("missing a key term");
+    lines.push(names[k] + ": " + s + "/3" + (notes.length ? " (" + notes.join(", ") + ")" : ""));
   });
 
   const pts = total * 5;
-  score += pts;
-  streak = total >= 6 ? streak + 1 : 0;
+  const ok = total >= 6;
+  score += pts; S.xp += pts;
+  combo = ok ? combo + 1 : 0;
   credits.push(total / 9);
+  record(cur.uid, ok);
 
-  const head = (timedOut ? "⏰ Time's up! " : "") + "PEE score: " + total + "/9 (+" + pts + " points)";
-  setFeedback([head, ...lines, "Model answer:",
-    "Point: " + q.model.point,
-    "Evidence: " + q.model.evidence,
-    "Explain: " + q.model.explain]);
+  setFeedback(["PEE score: " + total + "/9 (+" + pts + " XP)", ...lines, "Model answer:",
+    "Point: " + cur.model.point, "Evidence: " + cur.model.evidence, "Explain: " + cur.model.explain]);
   finishRound();
-}
-
-function finishRound() {
-  $("score").textContent = score;
-  $("streak").textContent = streak;
-  const nb = $("nextBtn");
-  nb.textContent = idx + 1 < session.length ? "Next →" : "See results";
-  nb.style.display = "inline-block";
 }
 
 function nextQuestion() {
@@ -364,13 +457,13 @@ function nextQuestion() {
 function finishGame() {
   show("end");
   const pct = credits.reduce((a, b) => a + b, 0) / session.length;
-  const grade = pct >= 0.9 ? "A*" : pct >= 0.8 ? "A" : pct >= 0.7 ? "B" :
-                pct >= 0.6 ? "C" : pct >= 0.5 ? "D" : pct >= 0.4 ? "E" : "U";
+  const grade = pct >= 0.9 ? "A*" : pct >= 0.8 ? "A" : pct >= 0.7 ? "B" : pct >= 0.6 ? "C" : pct >= 0.5 ? "D" : pct >= 0.4 ? "E" : "U";
   $("grade").textContent = grade;
-  $("summary").textContent = "Score: " + score + " points · " + Math.round(pct * 100) + "% of marks";
-  $("endMsg").textContent = pct >= 0.8 ? "Your teacher is impressed." :
-    pct >= 0.5 ? "Solid work. Review the ones you missed." :
-    "Read through the explanations and try again.";
+  $("summary").textContent = "Set XP: " + score + " · " + Math.round(pct * 100) + "% of marks · 🔥 " + S.streak + "-day streak";
+  const tm = addDays(today(), 1);
+  const back = Object.values(S.q).filter(s => s.ok === false && s.due <= tm).length;
+  $("endMsg").textContent = (pct >= 0.8 ? "Your teacher is impressed. " : pct >= 0.5 ? "Solid work. " : "Read the explanations and try again. ") +
+    (back ? back + " mistake(s) will come back tomorrow." : "");
 }
 
 init();
