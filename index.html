@@ -40,6 +40,7 @@
   .primary:hover:not(:disabled) { background: #444; }
   textarea { font-family: inherit; font-size: 1em; padding: 8px; width: 100%; border: 2px solid #2b2b2b; border-radius: 4px; resize: vertical; }
   textarea.code { font-family: monospace; font-size: 0.8em; height: 80px; margin-top: 6px; }
+  input[type="text"] { font-family: monospace; font-size: 1em; padding: 8px; width: 100%; border: 2px solid #2b2b2b; border-radius: 4px; }
   .partlabel { font-weight: bold; margin-top: 4px; }
   #feedback { margin-top: 12px; min-height: 1.5em; }
   #feedback div { margin: 5px 0; }
@@ -53,9 +54,13 @@
   <h1>📚 Homework Simulator</h1>
   <p class="subtitle">Due at the bell. No excuses.</p>
 
-  <div id="loadPanel" class="panel center" style="display:none">
-    <p id="loadMsg"></p>
-    <input type="file" multiple accept=".json" onchange="loadFiles(this.files)">
+  <div id="loadPanel" class="panel" style="display:none">
+    <p id="loadMsg" class="center"></p>
+    <p class="small">Type the exact filename(s) of your question JSON files, separated by commas. The app looks in <code>questions/</code> first, then the main folder.</p>
+    <input type="text" id="fileNames" placeholder="eng_lit_gcse.json, python.json">
+    <div class="center" style="margin-top:8px"><button class="primary" onclick="loadByName()">Load</button></div>
+    <p class="small center">Or pick the files from your computer:</p>
+    <div class="center"><input type="file" multiple accept=".json" onchange="loadFiles(this.files)"></div>
   </div>
 
   <div id="start" class="panel" style="display:none">
@@ -176,28 +181,59 @@ function addTopic(d) {
   d.questions.forEach((q, i) => { q.uid = d.id + ":" + i; q.topic = d.id; });
   BANK[d.id] = d;
 }
+
+// Tries questions/<name> first, then <name> in the same folder.
+async function fetchQuestionFile(name) {
+  for (const url of ["questions/" + name, name]) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (r.ok) return JSON.parse(await r.text());
+    } catch (e) {}
+  }
+  throw new Error(name);
+}
+
 async function init() {
   load();
-  try {
-    for (const f of FILES) {
-      const r = await fetch("questions/" + f);
-      if (!r.ok) throw new Error(f);
-      addTopic(await r.json());
-    }
+  const missing = [];
+  for (const f of FILES) {
+    try { addTopic(await fetchQuestionFile(f)); }
+    catch (e) { missing.push(f); }
+  }
+  if (Object.keys(BANK).length) {
     showStart();
-  } catch (e) {
-    BANK = {};
+    if (missing.length) alert("Not found: " + missing.join(", ") + ". Add them to the questions folder or load them from the start screen.");
+  } else {
     show("loadPanel");
-    $("loadMsg").innerHTML = "Couldn't auto-load the <code>questions/</code> folder (browsers block this for pages opened straight from disk). " +
-      "Select all six JSON files below, or run <code>python3 -m http.server</code> in the homework folder and open http://localhost:8000";
+    $("loadMsg").textContent = "Couldn't find the question files automatically. Enter their filenames below.";
+    $("fileNames").value = FILES.join(", ");
   }
 }
+
+async function loadByName() {
+  const names = $("fileNames").value.split(",").map(s => s.trim()).filter(Boolean);
+  if (!names.length) { $("loadMsg").textContent = "Type at least one filename."; return; }
+  const failed = [];
+  for (const n of names) {
+    try { addTopic(await fetchQuestionFile(n)); }
+    catch (e) { failed.push(n); }
+  }
+  if (!Object.keys(BANK).length) {
+    $("loadMsg").textContent = "Couldn't load: " + failed.join(", ") + ". Check the exact spelling and that the file is in the questions folder.";
+    return;
+  }
+  if (failed.length) alert("Couldn't load: " + failed.join(", "));
+  showStart();
+}
+
 async function loadFiles(files) {
   try {
     for (const f of files) addTopic(JSON.parse(await f.text()));
     if (!Object.keys(BANK).length) throw new Error();
     showStart();
-  } catch (e) { $("loadMsg").textContent = "Those files didn't load. Check they are valid question JSON."; }
+  } catch (e) {
+    $("loadMsg").textContent = "Those files didn't load. Check they are valid question JSON.";
+  }
 }
 
 // ---------- Spaced repetition ----------
